@@ -60,6 +60,12 @@ export default {
     tabletModeDesc: '启用后将在移动设备上使用PC样式界面，适合平板等大屏设备'
   },
   playback: {
+    playbackSourceMode: '本地/在线播放策略',
+    playbackSourceModeDesc: '本地优先先播放已下载歌曲和自动缓存；在线优先直接从音源获取，自动缓存仍会保留。',
+    playbackSourceModeOptions: {
+      localFirst: '本地优先（已下载 → 自动缓存 → 在线音源）',
+      onlineFirst: '在线优先（优先从音源获取）'
+    },
     singleSongPlayMode: '单曲播放策略',
     singleSongPlayModeOptions: {
       replace: '用歌曲所在列表替换播放列表',

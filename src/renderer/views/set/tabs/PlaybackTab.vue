@@ -57,6 +57,14 @@
         </n-switch>
       </setting-item>
 
+      <setting-item
+        v-if="isElectron"
+        :title="t('settings.playback.playbackSourceMode')"
+        :description="t('settings.playback.playbackSourceModeDesc')"
+      >
+        <s-select v-model="setData.playbackSourceMode" :options="playbackSourceModeOptions" width="w-64 max-md:w-full" />
+      </setting-item>
+
       <setting-item :title="t('settings.playback.singleSongPlayMode')">
         <s-select
           v-model="setData.singleSongPlayMode"
@@ -172,6 +180,11 @@ const qualityOptions = computed(() => [
   { label: t('settings.playback.qualityOptions.sky'), value: 'sky' },
   { label: t('settings.playback.qualityOptions.dolby'), value: 'dolby' },
   { label: t('settings.playback.qualityOptions.jymaster'), value: 'jymaster' }
+]);
+
+const playbackSourceModeOptions = computed(() => [
+  { label: t('settings.playback.playbackSourceModeOptions.localFirst'), value: 'local-first' },
+  { label: t('settings.playback.playbackSourceModeOptions.onlineFirst'), value: 'online-first' }
 ]);
 
 const singleSongPlayModeOptions = computed(() => [

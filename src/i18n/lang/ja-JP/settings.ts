@@ -63,6 +63,12 @@ export default {
       'タブレットモードを有効にすると、モバイルデバイスでPCスタイルのインターフェースを使用できます'
   },
   playback: {
+    playbackSourceMode: '再生元の優先設定',
+    playbackSourceModeDesc: 'ローカル優先ではダウンロード済みの曲とディスクキャッシュを先に確認します。オンライン優先では音源を優先し、自動キャッシュも有効です。',
+    playbackSourceModeOptions: {
+      localFirst: 'ローカル優先（ダウンロード済み → キャッシュ → オンライン音源）',
+      onlineFirst: 'オンライン優先（音源を優先）'
+    },
     singleSongPlayMode: '曲の再生時の動作',
     singleSongPlayModeOptions: {
       replace: '曲のリストに置き換える',

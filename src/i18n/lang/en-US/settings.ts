@@ -63,6 +63,12 @@ export default {
     tabletModeDesc: 'Enabling tablet mode allows using PC-style interface on mobile devices'
   },
   playback: {
+    playbackSourceMode: 'Playback Source Preference',
+    playbackSourceModeDesc: 'Local first checks downloaded songs and disk cache before resolving online. Online first prefers the configured source; automatic caching remains enabled.',
+    playbackSourceModeOptions: {
+      localFirst: 'Local first (downloads → disk cache → online source)',
+      onlineFirst: 'Online first (prefer configured source)'
+    },
     singleSongPlayMode: 'Single-Song Playback',
     singleSongPlayModeOptions: {
       replace: 'Replace with song list',

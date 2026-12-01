@@ -60,6 +60,12 @@ export default {
     tabletModeDesc: '啟用後將在移動設備上使用PC樣式界面，適合平板等大屏設備'
   },
   playback: {
+    playbackSourceMode: '本機/線上播放策略',
+    playbackSourceModeDesc: '本機優先會先播放已下載歌曲和自動快取；線上優先會直接從音源取得，自動快取仍會保留。',
+    playbackSourceModeOptions: {
+      localFirst: '本機優先（已下載 → 自動快取 → 線上音源）',
+      onlineFirst: '線上優先（優先從音源取得）'
+    },
     singleSongPlayMode: '單曲播放策略',
     singleSongPlayModeOptions: {
       replace: '以歌曲所在清單取代播放清單',

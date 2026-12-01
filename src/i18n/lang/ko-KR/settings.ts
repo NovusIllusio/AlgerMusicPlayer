@@ -63,6 +63,12 @@ export default {
       '태블릿 모드를 사용하면 모바일 기기에서 PC 스타일의 인터페이스를 사용할 수 있습니다'
   },
   playback: {
+    playbackSourceMode: '재생 소스 우선순위',
+    playbackSourceModeDesc: '로컬 우선은 다운로드한 곡과 디스크 캐시를 먼저 확인합니다. 온라인 우선은 설정된 음원을 먼저 사용하며 자동 캐시는 유지됩니다.',
+    playbackSourceModeOptions: {
+      localFirst: '로컬 우선(다운로드 → 디스크 캐시 → 온라인 소스)',
+      onlineFirst: '온라인 우선(설정된 음원 우선)'
+    },
     singleSongPlayMode: '곡 재생 방식',
     singleSongPlayModeOptions: {
       replace: '곡이 속한 목록으로 교체',
