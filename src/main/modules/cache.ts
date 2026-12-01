@@ -59,6 +59,13 @@ type ResolveMusicUrlPayload = {
   artist?: string;
 };
 
+type CachedMusicLookupPayload = {
+  songId: number;
+  source?: string;
+  title?: string;
+  artist?: string;
+};
+
 type ResolveMusicUrlResult = {
   url: string;
   cached: boolean;
@@ -753,6 +760,17 @@ class DiskCacheManager {
     this.setLyricEntries(entries);
   }
 
+  private matchesMusicIdentity(
+    entry: MusicCacheEntry,
+    payload: Pick<ResolveMusicUrlPayload, 'title' | 'artist'>
+  ): boolean {
+    const normalize = (value?: string): string =>
+      (value || '').normalize('NFKC').trim().replace(/\\s+/g, ' ').toLowerCase();
+    if (payload.title && entry.title && normalize(payload.title) !== normalize(entry.title)) return false;
+    if (payload.artist && entry.artist && normalize(payload.artist) !== normalize(entry.artist)) return false;
+    return true;
+  }
+
   private async getCachedMusicUrl(payload: ResolveMusicUrlPayload): Promise<string | null> {
     const key = this.buildMusicKey(payload.songId, payload.source);
     const entries = this.getMusicEntries();
@@ -764,6 +782,8 @@ class DiskCacheManager {
       this.setMusicEntries(entries);
       return null;
     }
+
+    if (!this.matchesMusicIdentity(entry, payload)) return null;
 
     if (entry.urlHash !== this.buildUrlHash(payload.url)) {
       return null;
@@ -878,6 +898,24 @@ class DiskCacheManager {
       this.pendingMusicDownloads.delete(key);
     });
     this.pendingMusicDownloads.set(key, pendingTask);
+  }
+
+  public async getCachedMusicBySong(payload: CachedMusicLookupPayload): Promise<ResolveMusicUrlResult | null> {
+    if (!payload || !Number.isSafeInteger(payload.songId) || payload.songId <= 0) return null;
+    if (!this.getCacheConfig().enabled) return null;
+    await this.pruneMissingEntries();
+    const key = this.buildMusicKey(payload.songId, payload.source);
+    const entries = this.getMusicEntries();
+    const entry = entries[key];
+    if (!entry) return null;
+    if (!fs.existsSync(entry.filePath)) {
+      delete entries[key];
+      this.setMusicEntries(entries);
+      return null;
+    }
+    if (!this.matchesMusicIdentity(entry, payload)) return null;
+    this.updateMusicAccess(key);
+    return { url: this.toLocalUrl(entry.filePath), cached: true, queued: false };
   }
 
   public async resolveMusicUrl(payload: ResolveMusicUrlPayload): Promise<ResolveMusicUrlResult> {
@@ -1068,6 +1106,10 @@ export function initializeCacheManager(): void {
 
   ipcMain.handle('resolve-cached-music-url', async (_, payload: ResolveMusicUrlPayload) => {
     return await cacheManager.resolveMusicUrl(payload);
+  });
+
+  ipcMain.handle('get-cached-music-by-song', async (_, payload: CachedMusicLookupPayload) => {
+    return await cacheManager.getCachedMusicBySong(payload);
   });
 
   ipcMain.handle('get-disk-cache-config', async () => {

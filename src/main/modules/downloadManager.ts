@@ -141,6 +141,9 @@ class DownloadManager {
     ipcMain.handle('download:get-queue', () => this.getQueue());
     ipcMain.on('download:set-concurrency', (_, value: number) => this.setConcurrency(value));
     ipcMain.handle('download:get-completed', () => this.getCompleted());
+    ipcMain.handle('download:get-completed-by-song-id', (_, songId: number) =>
+      this.getCompletedBySongId(songId)
+    );
     ipcMain.handle('download:delete-completed', (_, filePath: string) =>
       this.deleteCompleted(filePath)
     );
@@ -378,6 +381,18 @@ class DownloadManager {
       return validSongs.sort((a: any, b: any) => (b.downloadTime || 0) - (a.downloadTime || 0));
     } catch (error) {
       console.error('Error getting downloaded music:', error);
+      return [];
+    }
+  }
+
+  private async getCompletedBySongId(songId: number): Promise<any[]> {
+    if (!Number.isSafeInteger(songId) || songId <= 0) return [];
+    try {
+      const songs = await this.pruneMissingCompletedRecords(songId);
+      return songs.filter((song: any) => Number(song?.id) === songId)
+        .sort((a: any, b: any) => (b.downloadTime || 0) - (a.downloadTime || 0));
+    } catch (error) {
+      console.error('Error getting downloaded music by song ID:', error);
       return [];
     }
   }

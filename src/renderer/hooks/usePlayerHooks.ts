@@ -9,6 +9,8 @@ import { playbackRequestManager } from '@/services/playbackRequestManager';
 import { useSettingsStore } from '@/store';
 import type { ILyric, ILyricText, IWordData, SongResult } from '@/types/music';
 import { isElectron } from '@/utils';
+
+import { filePathToLocalUrl } from '../../shared/localUrl';
 import { parseLyrics as parseYrcLyrics } from '@/utils/yrcParser';
 
 const { message } = createDiscreteApi(['message']);
@@ -54,6 +56,49 @@ const getSongArtistText = (songData: SongResult): string => {
   }
 
   return '';
+};
+
+const normalizeSongIdentity = (value?: string): string =>
+  (value || '').normalize('NFKC').trim().replace(/\\s+/g, ' ').toLowerCase();
+
+const resolveDownloadedPlaybackUrl = async (songData: SongResult): Promise<string | null> => {
+  if (!isElectron) return null;
+  const songId = Number(songData.id);
+  if (!Number.isSafeInteger(songId) || songId <= 0) return null;
+  try {
+    const records = (await window.electron.ipcRenderer.invoke('download:get-completed-by-song-id', songId)) as any[];
+    const title = normalizeSongIdentity(songData.name);
+    const artist = normalizeSongIdentity(getSongArtistText(songData));
+    const match = (Array.isArray(records) ? records : []).find((record) => {
+      const recordTitle = normalizeSongIdentity(record?.name);
+      const recordArtist = normalizeSongIdentity(Array.isArray(record?.ar)
+        ? record.ar.map((item: { name?: string }) => item?.name || '').join(' / ') : '');
+      return (!title || !recordTitle || title === recordTitle) &&
+        (!artist || !recordArtist || artist === recordArtist);
+    });
+    const filePath = match?.path || match?.filePath;
+    if (!filePath) return null;
+    const exists = await window.electron.ipcRenderer.invoke('check-file-exists', filePath);
+    return exists ? filePathToLocalUrl(filePath) : null;
+  } catch (error) {
+    console.warn('查找已下载歌曲失败:', error);
+    return null;
+  }
+};
+
+const resolveCachedMusicBySong = async (songData: SongResult): Promise<string | null> => {
+  if (!isElectron) return null;
+  const songId = Number(songData.id);
+  if (!Number.isSafeInteger(songId) || songId <= 0) return null;
+  try {
+    const result = (await window.electron.ipcRenderer.invoke('get-cached-music-by-song', {
+      songId, source: songData.source, title: songData.name, artist: getSongArtistText(songData)
+    })) as DiskCacheResolveResult | null;
+    return result?.url || null;
+  } catch (error) {
+    console.warn('读取歌曲磁盘缓存失败:', error);
+    return null;
+  }
 };
 
 const resolveCachedPlaybackUrl = async (
@@ -108,9 +153,25 @@ export const getSongUrl = async (
   try {
     ensureRequestValid();
 
+    if (songData.playMusicUrl && /^(local|file):\\/\\//i.test(songData.playMusicUrl)) {
+      return songData.playMusicUrl;
+    }
+
+    const playbackSourceMode = useSettingsStore().setData?.playbackSourceMode ?? 'local-first';
+    if (isElectron && !isDownloaded && playbackSourceMode !== 'online-first') {
+      const downloadedUrl = await resolveDownloadedPlaybackUrl(songData);
+      ensureRequestValid();
+      if (downloadedUrl) return downloadedUrl;
+
+      const cachedUrl = await resolveCachedMusicBySong(songData);
+      ensureRequestValid();
+      if (cachedUrl) return cachedUrl;
+    }
+
     if (songData.playMusicUrl) {
       if (isDownloaded) return songData.playMusicUrl;
-      return await resolveCachedPlaybackUrl(songData.playMusicUrl, songData);
+      const resolved = await resolveCachedPlaybackUrl(songData.playMusicUrl, songData);
+      return playbackSourceMode === 'online-first' ? songData.playMusicUrl : resolved;
     }
 
     const result = await resolveSong(cloneDeep(songData), { isDownload: isDownloaded });
@@ -129,7 +190,8 @@ export const getSongUrl = async (
     if (isDownloaded) {
       return { url: result.media.url, type: result.media.format, br: result.media.br } as any;
     }
-    return await resolveCachedPlaybackUrl(result.media.url, songData);
+    const resolved = await resolveCachedPlaybackUrl(result.media.url, songData);
+    return playbackSourceMode === 'online-first' ? result.media.url : resolved;
   } catch (error) {
     if ((error as Error).message === 'Request cancelled') {
       throw error;
