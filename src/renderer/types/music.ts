@@ -69,6 +69,8 @@ export interface SongResult {
   backgroundColor?: string;
   primaryColor?: string;
   source?: 'netease';
+  /** 实际提供当前播放媒体 URL 的解析音源，与歌曲元数据来源 source 区分 */
+  playbackProviderKey?: string;
   // 过期时间
   expiredAt?: number;
   // 获取时间
