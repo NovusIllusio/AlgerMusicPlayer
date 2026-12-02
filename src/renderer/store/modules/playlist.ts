@@ -70,10 +70,9 @@ export const usePlaylistStore = defineStore(
         const detailedSongs = await Promise.all(
           songs.map(async (song: SongResult) => {
             try {
-              if (!song.playMusicUrl || (song.source === 'netease' && !song.backgroundColor)) {
-                return await getSongDetail({ ...song });
-              }
-              return song;
+              // 下一首与下下首都经过统一 URL/磁盘缓存入口：
+              // 已有远程 URL 时复用该 URL 并排队缓存，缺少 URL 时才解析音源。
+              return await getSongDetail({ ...song });
             } catch (error) {
               console.error('获取歌曲详情失败:', error);
               return song;
