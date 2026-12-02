@@ -121,9 +121,12 @@ const resolveCachedPlaybackUrl = async (
   }
 
   try {
+    const cacheSource =
+      songData.playbackProviderKey || (songData.source === 'netease' ? 'netease' : 'direct');
+    songData.playbackProviderKey = cacheSource;
     const result = (await window.electron.ipcRenderer.invoke('resolve-cached-music-url', {
       songId: Number(songData.id),
-      source: songData.playbackProviderKey || (songData.source === 'netease' ? 'netease' : 'direct'),
+      source: cacheSource,
       url,
       title: songData.name,
       artist: getSongArtistText(songData)
@@ -395,8 +398,9 @@ export const useSongDetail = () => {
     }
 
     try {
-      const playMusicUrl =
-        playMusic.playMusicUrl || (await getSongUrl(playMusic.id, playMusic, false, requestId));
+      // 即使歌曲对象已有远程 URL，也必须经过 getSongUrl：
+      // 这样预加载队列中的歌曲仍会检查磁盘缓存，并在未命中时排队写入缓存。
+      const playMusicUrl = await getSongUrl(playMusic.id, playMusic, false, requestId);
 
       // 验证请求
       if (requestId && !playbackRequestManager.isRequestValid(requestId)) {
