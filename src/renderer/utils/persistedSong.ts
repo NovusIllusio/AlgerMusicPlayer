@@ -60,6 +60,7 @@ export type MinifiedSong = {
   // 用 NonNullable + ? 显式表达「可选且缺失即不存在」，下游 optional chain 访问更安全
   al?: NonNullable<SongResult['al']>;
   source?: SongResult['source'];
+  playbackProviderKey?: SongResult['playbackProviderKey'];
   dt?: SongResult['dt'];
   playMusicUrl?: SongResult['playMusicUrl'];
   isPodcast?: SongResult['isPodcast'];
@@ -128,6 +129,7 @@ export const minifySong = (s: SongResult): MinifiedSong => {
         }
       : undefined) as MinifiedSong['al'],
     source: s.source,
+    playbackProviderKey: s.playbackProviderKey,
     dt: s.dt,
     playMusicUrl: s.playMusicUrl?.startsWith('local://') ? s.playMusicUrl : undefined,
     // 必须保留 isPodcast/program：playbackController.playTrack 用 music.isPodcast 决定写
