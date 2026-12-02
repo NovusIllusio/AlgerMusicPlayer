@@ -944,7 +944,10 @@ class DiskCacheManager {
       cached: true,
       queued: false,
       // 只有精确命中调用方提供的 provider key 时才可信；旧缓存的 source 可能是错误映射。
-      source: exactMatch && entry.source.toLowerCase() !== 'unknown' ? entry.source : undefined
+      source:
+        exactMatch && typeof entry.source === 'string' && entry.source.toLowerCase() !== 'unknown'
+          ? entry.source
+          : undefined
     };
   }
 
