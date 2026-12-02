@@ -70,6 +70,7 @@ type ResolveMusicUrlResult = {
   url: string;
   cached: boolean;
   queued: boolean;
+  source?: string;
 };
 
 type DiskCacheStats = {
@@ -531,8 +532,13 @@ class DiskCacheManager {
     this.metadataStore.set('lyricEntries', entries);
   }
 
+  private normalizeMusicSource(source?: string): string {
+    const normalized = source?.trim();
+    return normalized && normalized.toLowerCase() !== 'unknown' ? normalized : 'direct';
+  }
+
   private buildMusicKey(songId: number, source?: string): string {
-    const safeSource = (source || 'unknown').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeSource = this.normalizeMusicSource(source).replace(/[^a-zA-Z0-9_-]/g, '_');
     return `${songId}_${safeSource}`;
   }
 
@@ -766,8 +772,8 @@ class DiskCacheManager {
   ): boolean {
     const normalize = (value?: string): string =>
       (value || '').normalize('NFKC').trim().replace(/\\s+/g, ' ').toLowerCase();
-    if (payload.title && entry.title && normalize(payload.title) !== normalize(entry.title)) return false;
-    if (payload.artist && entry.artist && normalize(payload.artist) !== normalize(entry.artist)) return false;
+    if (payload.title && normalize(payload.title) !== normalize(entry.title)) return false;
+    if (payload.artist && normalize(payload.artist) !== normalize(entry.artist)) return false;
     return true;
   }
 
@@ -802,7 +808,7 @@ class DiskCacheManager {
     this.ensureDirectories(config);
 
     const key = this.buildMusicKey(payload.songId, payload.source);
-    const source = payload.source || 'unknown';
+    const source = this.normalizeMusicSource(payload.source);
     const urlHash = this.buildUrlHash(payload.url);
     const musicDir = this.getMusicCacheDir(config.directory);
 
@@ -904,18 +910,40 @@ class DiskCacheManager {
     if (!payload || !Number.isSafeInteger(payload.songId) || payload.songId <= 0) return null;
     if (!this.getCacheConfig().enabled) return null;
     await this.pruneMissingEntries();
-    const key = this.buildMusicKey(payload.songId, payload.source);
+
     const entries = this.getMusicEntries();
-    const entry = entries[key];
-    if (!entry) return null;
-    if (!fs.existsSync(entry.filePath)) {
-      delete entries[key];
-      this.setMusicEntries(entries);
-      return null;
+    const exactKey = payload.source ? this.buildMusicKey(payload.songId, payload.source) : null;
+    const exactEntry = exactKey ? entries[exactKey] : undefined;
+    let match = exactEntry &&
+      fs.existsSync(exactEntry.filePath) &&
+      this.matchesMusicIdentity(exactEntry, payload)
+      ? ([exactKey!, exactEntry] as const)
+      : undefined;
+
+    // 兼容旧缓存：旧版本可能把真实 provider 丢成 unknown，或把元数据来源误写成 netease。
+    // 未命中精确 provider 时，按歌曲 ID + 标题 + 歌手回查，避免同名不同歌手串用。
+    if (!match) {
+      match = Object.entries(entries)
+        .filter(([key, entry]) =>
+          entry.songId === payload.songId &&
+          fs.existsSync(entry.filePath) &&
+          this.matchesMusicIdentity(entry, payload)
+        )
+        .sort((a, b) => b[1].lastAccessAt - a[1].lastAccessAt)[0] as
+        | readonly [string, MusicCacheEntry]
+        | undefined;
     }
-    if (!this.matchesMusicIdentity(entry, payload)) return null;
+
+    if (!match) return null;
+
+    const [key, entry] = match;
     this.updateMusicAccess(key);
-    return { url: this.toLocalUrl(entry.filePath), cached: true, queued: false };
+    return {
+      url: this.toLocalUrl(entry.filePath),
+      cached: true,
+      queued: false,
+      source: entry.source.toLowerCase() === 'unknown' ? undefined : entry.source
+    };
   }
 
   public async resolveMusicUrl(payload: ResolveMusicUrlPayload): Promise<ResolveMusicUrlResult> {
