@@ -914,17 +914,18 @@ class DiskCacheManager {
     const entries = this.getMusicEntries();
     const exactKey = payload.source ? this.buildMusicKey(payload.songId, payload.source) : null;
     const exactEntry = exactKey ? entries[exactKey] : undefined;
-    let match = exactEntry &&
+    const exactMatch = exactEntry &&
       fs.existsSync(exactEntry.filePath) &&
       this.matchesMusicIdentity(exactEntry, payload)
       ? ([exactKey!, exactEntry] as const)
       : undefined;
+    let match = exactMatch;
 
     // 兼容旧缓存：旧版本可能把真实 provider 丢成 unknown，或把元数据来源误写成 netease。
     // 未命中精确 provider 时，按歌曲 ID + 标题 + 歌手回查，避免同名不同歌手串用。
     if (!match) {
       match = Object.entries(entries)
-        .filter(([key, entry]) =>
+        .filter(([, entry]) =>
           entry.songId === payload.songId &&
           fs.existsSync(entry.filePath) &&
           this.matchesMusicIdentity(entry, payload)
@@ -942,7 +943,8 @@ class DiskCacheManager {
       url: this.toLocalUrl(entry.filePath),
       cached: true,
       queued: false,
-      source: entry.source.toLowerCase() === 'unknown' ? undefined : entry.source
+      // 只有精确命中调用方提供的 provider key 时才可信；旧缓存的 source 可能是错误映射。
+      source: exactMatch && entry.source.toLowerCase() !== 'unknown' ? entry.source : undefined
     };
   }
 
