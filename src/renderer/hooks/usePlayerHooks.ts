@@ -44,11 +44,16 @@ type DiskCacheResolveResult = {
   url?: string;
   cached?: boolean;
   queued?: boolean;
+  source?: string;
 };
 
 const getSongArtistText = (songData: SongResult): string => {
   if (songData?.ar?.length) {
     return songData.ar.map((artist) => artist.name).join(' / ');
+  }
+
+  if (songData?.artists?.length) {
+    return songData.artists.map((artist) => artist.name).join(' / ');
   }
 
   if (songData?.song?.artists?.length) {
@@ -92,8 +97,14 @@ const resolveCachedMusicBySong = async (songData: SongResult): Promise<string | 
   if (!Number.isSafeInteger(songId) || songId <= 0) return null;
   try {
     const result = (await window.electron.ipcRenderer.invoke('get-cached-music-by-song', {
-      songId, source: songData.source, title: songData.name, artist: getSongArtistText(songData)
+      songId,
+      source: songData.playbackProviderKey,
+      title: songData.name,
+      artist: getSongArtistText(songData)
     })) as DiskCacheResolveResult | null;
+    if (result?.source && result.source.toLowerCase() !== 'unknown') {
+      songData.playbackProviderKey = result.source;
+    }
     return result?.url || null;
   } catch (error) {
     console.warn('读取歌曲磁盘缓存失败:', error);
@@ -112,7 +123,7 @@ const resolveCachedPlaybackUrl = async (
   try {
     const result = (await window.electron.ipcRenderer.invoke('resolve-cached-music-url', {
       songId: Number(songData.id),
-      source: songData.source,
+      source: songData.playbackProviderKey || (songData.source === 'netease' ? 'netease' : 'direct'),
       url,
       title: songData.name,
       artist: getSongArtistText(songData)
@@ -187,6 +198,8 @@ export const getSongUrl = async (
     console.log(
       `[getSongUrl] 解析成功: ${result.providerName} → ${result.media.url.slice(0, 60)}…`
     );
+    // resolver.providerKey 才是实际提供媒体 URL 的音源；songData.source 仅代表元数据来源。
+    songData.playbackProviderKey = result.providerKey;
     if (isDownloaded) {
       return { url: result.media.url, type: result.media.format, br: result.media.br } as any;
     }
